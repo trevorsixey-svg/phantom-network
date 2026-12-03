@@ -5,6 +5,7 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub struct AppState {
     pub inner: Arc<RwLock<Store>>,
+    pub read_only: bool,
 }
 
 pub struct Store {
@@ -33,11 +34,14 @@ fn incidents_from_alerts(alerts: &[Alert]) -> Vec<Incident> {
 
 impl AppState {
     pub fn new() -> Self {
+        let read_only = std::env::var("PHANTOM_READ_ONLY")
+            .is_ok_and(|value| value.eq_ignore_ascii_case("true"));
         let events = generate_lab_events(240);
         let alerts = detect(&events);
         let incidents = incidents_from_alerts(&alerts);
 
         Self {
+            read_only,
             inner: Arc::new(RwLock::new(Store {
                 events,
                 alerts,

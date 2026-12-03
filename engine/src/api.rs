@@ -36,6 +36,12 @@ fn api_error(status: StatusCode, message: impl Into<String>) -> ApiError {
 }
 
 pub fn router(state: AppState) -> Router {
+    let allowed_origins = std::env::var("CORS_ALLOWED_ORIGINS")
+        .unwrap_or_else(|_| "http://localhost:3000,http://127.0.0.1:3000".to_string())
+        .split(',')
+        .filter_map(|origin| origin.trim().parse::<HeaderValue>().ok())
+        .collect::<Vec<_>>();
+
     Router::new()
         .route("/health", get(health))
         .route("/api/metrics", get(metrics))
@@ -50,10 +56,7 @@ pub fn router(state: AppState) -> Router {
         .layer(DefaultBodyLimit::max(MAX_CAPTURE_BYTES))
         .layer(
             CorsLayer::new()
-                .allow_origin([
-                    HeaderValue::from_static("http://localhost:3000"),
-                    HeaderValue::from_static("http://127.0.0.1:3000"),
-                ])
+                .allow_origin(allowed_origins)
                 .allow_methods([Method::GET, Method::POST, Method::PATCH])
                 .allow_headers([
                     header::CONTENT_TYPE,
@@ -65,11 +68,12 @@ pub fn router(state: AppState) -> Router {
         .layer(TraceLayer::new_for_http())
 }
 
-async fn health() -> Json<serde_json::Value> {
+async fn health(State(state): State<AppState>) -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "status": "ok",
         "service": "phantom-network-engine",
-        "mode": "defensive-lab-and-offline-forensics"
+        "mode": "defensive-lab-and-offline-forensics",
+        "read_only": state.read_only
     }))
 }
 
@@ -127,14 +131,17 @@ async fn incidents(State(state): State<AppState>) -> Json<Vec<Incident>> {
 async fn refresh_lab(
     State(state): State<AppState>,
     Json(request): Json<RefreshRequest>,
-) -> Json<serde_json::Value> {
+) -> Result<Json<serde_json::Value>, ApiError> {
+    if state.read_only {
+        return Err(api_error(StatusCode::FORBIDDEN, "This public demo is read-only"));
+    }
     let count = request.count.unwrap_or(240).clamp(20, 2000);
     state.refresh_lab(count);
-    Json(serde_json::json!({
+    Ok(Json(serde_json::json!({
         "status": "refreshed",
         "events": count,
         "source": "simulated"
-    }))
+    })))
 }
 
 async fn pcap_imports(State(state): State<AppState>) -> Json<Vec<PcapImportSummary>> {
@@ -146,6 +153,13 @@ async fn import_pcap(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<(StatusCode, Json<PcapImportSummary>), ApiError> {
+    if state.read_only {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "PCAP uploads are disabled in the public read-only demo",
+        ));
+    }
+
     let confirmed = headers
         .get("x-phantom-authorized")
         .and_then(|value| value.to_str().ok())
@@ -271,6 +285,10 @@ async fn update_incident(
     Path(id): Path<Uuid>,
     Json(request): Json<StatusRequest>,
 ) -> Result<Json<Incident>, StatusCode> {
+    if state.read_only {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
     let mut store = state.inner.write().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let incident = store
         .incidents

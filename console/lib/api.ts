@@ -22,7 +22,7 @@ export const api = {
   incidents: () => get<Incident[]>("/api/incidents"),
   events: () => get<NetworkEvent[]>("/api/events"),
   imports: () => get<PcapImportSummary[]>("/api/forensics/imports"),
-  health: () => get<{ status: string; mode: string }>("/health"),
+  health: () => get<{ status: string; mode: string; read_only: boolean }>("/health"),
   refreshLab: (count = 240) =>
     fetch(`${BASE}/api/lab/refresh`, {
       method: "POST",

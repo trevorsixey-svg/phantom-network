@@ -40,6 +40,7 @@ export default function Console() {
   const [events, setEvents] = useState<NetworkEvent[]>([]);
   const [selected, setSelected] = useState<Alert | null>(null);
   const [status, setStatus] = useState("connecting");
+  const [readOnly, setReadOnly] = useState(false);
   const [error, setError] = useState("");
 
   const [pcapFile, setPcapFile] = useState<File | null>(null);
@@ -66,6 +67,7 @@ export default function Console() {
       setIncidents(incidentData);
       setEvents(eventData);
       setStatus(healthData.status);
+      setReadOnly(healthData.read_only);
       setPcapHistory(importData);
       setError("");
       setSelected((current) => current ?? alertData[0] ?? null);
@@ -186,6 +188,7 @@ export default function Console() {
             className="iconbutton"
             onClick={() => void regenerateLab()}
             title="Return to a newly generated safe lab dataset"
+            disabled={readOnly}
           >
             Regenerate lab
           </button>
@@ -215,11 +218,19 @@ export default function Console() {
         </div>
       )}
 
+      {readOnly && (
+        <div className="notice">
+          PUBLIC READ-ONLY DEMO — incident changes, lab regeneration and PCAP uploads are disabled.
+        </div>
+      )}
+
       <div className="labnotice">
         <Zap size={15} />
-        {offlineMode
-          ? "OFFLINE PCAP METADATA ACTIVE — packet payloads are not retained."
-          : "SIMULATED LAB DATA ONLY — generated network events, not live monitoring."}
+        {readOnly
+          ? "PUBLIC DEMO — simulated telemetry, read-only access."
+          : offlineMode
+            ? "OFFLINE PCAP METADATA ACTIVE — packet payloads are not retained."
+            : "SIMULATED LAB DATA ONLY — generated network events, not live monitoring."}
       </div>
 
       <section className="metrics">
@@ -308,6 +319,7 @@ export default function Console() {
               key={pcapHistory[0]?.import_id ?? "pcap-file"}
               type="file"
               accept=".pcap,.cap,application/vnd.tcpdump.pcap,application/octet-stream"
+              disabled={readOnly}
               onChange={(event) => setPcapFile(event.target.files?.[0] ?? null)}
             />
           </label>
@@ -316,6 +328,7 @@ export default function Console() {
             <input
               type="text"
               maxLength={200}
+              disabled={readOnly}
               value={pcapScope}
               onChange={(event) => setPcapScope(event.target.value)}
               placeholder="e.g. isolated lab network I administer"
@@ -327,6 +340,7 @@ export default function Console() {
           <input
             type="checkbox"
             checked={pcapConfirmed}
+            disabled={readOnly}
             onChange={(event) => setPcapConfirmed(event.target.checked)}
           />
           <span>
@@ -339,7 +353,7 @@ export default function Console() {
           <button
             className="forensics-submit"
             onClick={() => void importPcap()}
-            disabled={pcapBusy || !pcapFile || !pcapConfirmed || !pcapScope.trim()}
+            disabled={readOnly || pcapBusy || !pcapFile || !pcapConfirmed || !pcapScope.trim()}
           >
             <FileSearch size={16} />
             {pcapBusy ? "Analysing capture…" : "Import metadata only"}
@@ -393,7 +407,7 @@ export default function Console() {
                   <td>{incident.status.replace("_", " ")}</td>
                   <td>{new Date(incident.updated_at).toLocaleTimeString()}</td>
                   <td>
-                    <select value={incident.status} onChange={(event) => void changeIncident(incident, event.target.value)}>
+                    <select disabled={readOnly} value={incident.status} onChange={(event) => void changeIncident(incident, event.target.value)}>
                       <option value="open">Open</option>
                       <option value="investigating">Investigating</option>
                       <option value="resolved">Resolved</option>
