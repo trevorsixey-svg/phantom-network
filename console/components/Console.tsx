@@ -1,12 +1,13 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {Activity,AlertTriangle,ArrowUpRight,CheckCircle2,Clock3,Network,RefreshCw,Shield,ShieldAlert,Workflow,Zap} from "lucide-react";
+import type {ReactNode} from "react";
+import {Activity,AlertTriangle,ArrowUpRight,Network,RefreshCw,Shield,ShieldAlert,Workflow,Zap} from "lucide-react";
 import {api} from "@/lib/api";
 import type {Alert,Incident,Metrics,NetworkEvent} from "@/lib/types";
 const severityClass=(s:string)=>s==="critical"?"critical":s==="high"?"high":s==="medium"?"medium":"low";
 export default function Console(){
  const [metrics,setMetrics]=useState<Metrics|null>(null),[alerts,setAlerts]=useState<Alert[]>([]),[incidents,setIncidents]=useState<Incident[]>([]),[events,setEvents]=useState<NetworkEvent[]>([]),[selected,setSelected]=useState<Alert|null>(null),[status,setStatus]=useState("connecting"),[error,setError]=useState("");
- const load=useCallback(async()=>{try{const [m,a,i,e,h]=await Promise.all([api.metrics(),api.alerts(),api.incidents(),api.events(),api.health()]);setMetrics(m);setAlerts(a);setIncidents(i);setEvents(e);setStatus(h.status);setError("");if(!selected&&a.length)setSelected(a[0]);}catch(e){setStatus("offline");setError(e instanceof Error?e.message:"Engine unavailable")}},[selected]);
+ const load=useCallback(async()=>{try{const [m,a,i,e,h]=await Promise.all([api.metrics(),api.alerts(),api.incidents(),api.events(),api.health()]);setMetrics(m);setAlerts(a);setIncidents(i);setEvents(e);setStatus(h.status);setError("");setSelected(current=>current??a[0]??null);}catch(e){setStatus("offline");setError(e instanceof Error?e.message:"Engine unavailable")}},[]);
  useEffect(()=>{void load();const timer=setInterval(()=>void load(),8000);return()=>clearInterval(timer)},[load]);
  const protocolCounts=useMemo(()=>events.reduce<Record<string,number>>((acc,e)=>{acc[e.protocol]=(acc[e.protocol]??0)+1;return acc},{}),[events]);
  async function changeIncident(incident:Incident,next:string){const response=await api.updateIncident(incident.id,{status:next});if(response.ok)await load();}
@@ -30,5 +31,5 @@ export default function Console(){
   <footer><span>PHANTOM NETWORK / RESEARCH BUILD 0.1.0</span><span>RUST ENGINE · TYPESCRIPT CONSOLE · LAB DATA ONLY</span></footer>
  </main>
 }
-function Metric({icon,label,value,detail}:{icon:React.ReactNode;label:string;value:string|number;detail:string}){return <div className="metric"><div>{icon}<span>{label}</span></div><strong>{value}</strong><small>{detail}</small></div>}
+function Metric({icon,label,value,detail}:{icon:ReactNode;label:string;value:string|number;detail:string}){return <div className="metric"><div>{icon}<span>{label}</span></div><strong>{value}</strong><small>{detail}</small></div>}
 function Detail({label,value}:{label:string;value:string}){return <div><small>{label}</small><strong>{value}</strong></div>}
