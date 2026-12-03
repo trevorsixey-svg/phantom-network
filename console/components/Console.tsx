@@ -142,6 +142,7 @@ export default function Console() {
       }
 
       setPcapFile(null);
+      setPcapConfirmed(false);
       setSelected(null);
       await load();
     } catch (importError) {
