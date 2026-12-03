@@ -23,3 +23,22 @@ pub fn generate_lab_events(count: usize) -> Vec<NetworkEvent> {
     }
     events
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn generated_events_are_lab_scoped_and_provenanced() {
+        let events = generate_lab_events(120);
+        assert_eq!(events.len(), 120);
+        assert!(events.iter().all(|event| event.source == EventSource::Simulated));
+        assert!(events.iter().all(|event| event.src_ip.starts_with("10.10.")));
+        assert!(events.iter().all(|event| event.dst_ip.starts_with("10.10.")));
+    }
+
+    #[test]
+    fn generator_respects_requested_count() {
+        assert!(generate_lab_events(0).is_empty());
+        assert_eq!(generate_lab_events(17).len(), 17);
+    }
+}
