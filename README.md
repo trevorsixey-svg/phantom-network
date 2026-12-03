@@ -69,6 +69,18 @@ npm run dev
 
 Open `http://localhost:3000`. The console expects the engine at `http://127.0.0.1:8787`; copy `console/.env.example` to `console/.env.local` to override it. The engine CORS policy allows the local development console origins only.
 
+## API surface
+
+- `GET /health` — engine health and operating mode.
+- `GET /api/metrics` — aggregate event, alert and incident counts.
+- `GET /api/events`, `GET /api/alerts`, `GET /api/incidents` — current analysis window.
+- `PATCH /api/incidents/{id}` — update an incident workflow state.
+- `POST /api/lab/refresh` — generate a fresh synthetic lab dataset.
+- `POST /api/forensics/pcap` — import an authorised classic PCAP file as metadata only.
+- `GET /api/forensics/imports` — recent import summaries for the current engine session.
+
+The PCAP endpoint requires `x-phantom-authorized: true` and a declared `x-phantom-capture-scope` header. It accepts classic PCAP 2.4 with Ethernet link type only, limits uploads to 25 MiB and 100,000 packet records, and discards packet payloads after metadata parsing. A successful import replaces the current analysis window; **Regenerate lab** restores a fresh synthetic dataset.
+
 ## Verify
 
 ```bash

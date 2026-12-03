@@ -1,6 +1,6 @@
 # Architecture
 
-\`\`\`text
+```text
 Synthetic lab telemetry ----+
                             |
 Authorised offline PCAP ----+--> Rust normalisation + explainable detection rules
@@ -11,13 +11,13 @@ Authorised offline PCAP ----+--> Rust normalisation + explainable detection rule
                             |                               Next.js analyst console
                             |
                             +--> Import summary + source provenance
-\`\`\`
+```
 
 ## Trust boundaries
 
 - Default generator emits private lab addresses only.
-- Every generated record carries \`source=simulated\`.
-- Imported packet records carry \`source=offline_import\` and retain only parsed metadata.
+- Every generated record carries `source=simulated`.
+- Imported packet records carry `source=offline_import` and retain only parsed metadata.
 - The PCAP importer requires an explicit authorisation header and a declared capture scope.
 - Packet payload bytes are discarded after parsing and are never written to disk.
 - Version 1 accepts classic PCAP 2.4 with Ethernet link type; PCAPNG and other link types are rejected.
@@ -38,14 +38,14 @@ Authorised offline PCAP ----+--> Rust normalisation + explainable detection rule
 
 ## API
 
-- \`GET /health\`
-- \`GET /api/metrics\`
-- \`GET /api/events\`
-- \`GET /api/alerts\`
-- \`GET /api/incidents\`
-- \`PATCH /api/incidents/{id}\`
-- \`POST /api/lab/refresh\`
-- \`POST /api/forensics/pcap\`
-- \`GET /api/forensics/imports\`
+- `GET /health`
+- `GET /api/metrics`
+- `GET /api/events`
+- `GET /api/alerts`
+- `GET /api/incidents`
+- `PATCH /api/incidents/{id}`
+- `POST /api/lab/refresh`
+- `POST /api/forensics/pcap`
+- `GET /api/forensics/imports`
 
 An offline import replaces the current analysis window; use **Regenerate lab** in the console to return to a new synthetic dataset. Recent import summaries remain in memory for the current engine session. SQLite persistence and a durable audit trail are a subsequent milestone.
