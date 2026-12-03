@@ -1,5 +1,5 @@
 use crate::{model::*, state::AppState};
-use axum::{extract::{Path, State}, http::StatusCode, routing::{get, post, patch}, Json, Router};
+use axum::{extract::{Path, State}, http::{header, HeaderValue, Method, StatusCode}, routing::{get, post, patch}, Json, Router};
 use chrono::Utc;
 use serde::Deserialize;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
@@ -15,7 +15,17 @@ pub fn router(state: AppState) -> Router {
         .route("/api/events", get(events)).route("/api/alerts", get(alerts))
         .route("/api/incidents", get(incidents)).route("/api/incidents/:id", patch(update_incident))
         .route("/api/lab/refresh", post(refresh_lab))
-        .with_state(state).layer(CorsLayer::permissive()).layer(TraceLayer::new_for_http())
+        .with_state(state)
+        .layer(
+            CorsLayer::new()
+                .allow_origin([
+                    HeaderValue::from_static("http://localhost:3000"),
+                    HeaderValue::from_static("http://127.0.0.1:3000"),
+                ])
+                .allow_methods([Method::GET, Method::POST, Method::PATCH])
+                .allow_headers([header::CONTENT_TYPE]),
+        )
+        .layer(TraceLayer::new_for_http())
 }
 async fn health() -> Json<serde_json::Value> { Json(serde_json::json!({"status":"ok","service":"phantom-network-engine","mode":"simulated-lab"})) }
 async fn metrics(State(state): State<AppState>) -> Json<Metrics> {
