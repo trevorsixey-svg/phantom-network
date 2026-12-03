@@ -4,7 +4,7 @@
 
 PHANTOM NETWORK is a defensive network-observability research platform. It combines a Rust event engine, a TypeScript operations console and explainable detection rules to help analysts inspect network telemetry, investigate anomalies and manage security incidents.
 
-> **Safe-use boundary:** The initial release operates on generated lab telemetry and imported offline PCAP files supplied by the operator. It does not scan public IP ranges, exploit hosts, intercept third-party traffic or perform unauthorised monitoring. Demo events are always labelled as simulated. Detection results are investigative leads, not proof of compromise.
+> **Safe-use boundary:** The initial release operates on generated lab telemetry only. Offline PCAP import is planned, not yet implemented. It does not scan public IP ranges, exploit hosts, intercept third-party traffic or perform unauthorised monitoring. Demo events are always labelled as simulated. Detection results are investigative leads, not proof of compromise.
 
 ## Architecture
 
@@ -21,7 +21,7 @@ PHANTOM NETWORK is a defensive network-observability research platform. It combi
 - Severity scoring, evidence fields and MITRE ATT&CK technique references where relevant.
 - Incident queue with status updates.
 - Network asset and protocol summaries.
-- REST health, metrics, events, alerts and incident endpoints.
+- REST health, metrics, events, alerts, incidents and lab-regeneration endpoints.
 - Explicit simulated-data banner and source provenance.
 - No credentials, packet payloads or personal content are collected by the demo generator.
 
@@ -61,7 +61,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. The console expects the engine at `http://127.0.0.1:8787`; set `NEXT_PUBLIC_API_BASE` to override it.
+Open `http://localhost:3000`. The console expects the engine at `http://127.0.0.1:8787`; copy `console/.env.example` to `console/.env.local` to override it. The engine CORS policy allows the local development console origins only.
 
 ## Verify
 
