@@ -101,7 +101,7 @@ export default function Console() {
     try {
       const response = await api.refreshLab(240);
       if (!response.ok) {
-        throw new Error(\`Lab refresh failed: \${response.status}\`);
+        throw new Error(`Lab refresh failed: ${response.status}`);
       }
       setSelected(null);
       await load();
@@ -137,7 +137,7 @@ export default function Console() {
         throw new Error(
           "error" in result && result.error
             ? result.error
-            : \`PCAP import failed: \${response.status}\`
+            : `PCAP import failed: ${response.status}`
         );
       }
 
@@ -244,12 +244,12 @@ export default function Console() {
                 className={selected?.id === alert.id ? "alertrow active" : "alertrow"}
                 onClick={() => setSelected(alert)}
               >
-                <span className={\`sev \${severityClass(alert.severity)}\`} />
+                <span className={`sev ${severityClass(alert.severity)}`} />
                 <span className="alertcopy">
                   <strong>{alert.title}</strong>
                   <small>{alert.rule_id} · {alert.source_ip} · {alert.event_count} events</small>
                 </span>
-                <span className={\`pill \${severityClass(alert.severity)}\`}>{alert.severity}</span>
+                <span className={`pill ${severityClass(alert.severity)}`}>{alert.severity}</span>
                 <ArrowUpRight size={14} />
               </button>
             ))}
@@ -261,7 +261,7 @@ export default function Console() {
           <span className="eyebrow">02 / ALERT INVESTIGATION</span>
           {selected ? (
             <>
-              <span className={\`pill \${severityClass(selected.severity)}\`}>{selected.severity.toUpperCase()}</span>
+              <span className={`pill ${severityClass(selected.severity)}`}>{selected.severity.toUpperCase()}</span>
               <h2>{selected.title}</h2>
               <p>{selected.description}</p>
               <div className="detailgrid">
@@ -388,7 +388,7 @@ export default function Console() {
               {incidents.map((incident) => (
                 <tr key={incident.id}>
                   <td><strong>{incident.title}</strong><small>{incident.id.slice(0, 8)}</small></td>
-                  <td><span className={\`pill \${severityClass(incident.severity)}\`}>{incident.severity}</span></td>
+                  <td><span className={`pill ${severityClass(incident.severity)}`}>{incident.severity}</span></td>
                   <td>{incident.status.replace("_", " ")}</td>
                   <td>{new Date(incident.updated_at).toLocaleTimeString()}</td>
                   <td>
@@ -414,7 +414,7 @@ export default function Console() {
           {Object.entries(protocolCounts).map(([name, count]) => (
             <div className="protocol" key={name}>
               <span>{name}</span>
-              <div><i style={{ width: \`\${events.length ? count / events.length * 100 : 0}%\` }} /></div>
+              <div><i style={{ width: `${events.length ? count / events.length * 100 : 0}%` }} /></div>
               <b>{count}</b>
             </div>
           ))}

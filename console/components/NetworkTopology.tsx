@@ -92,7 +92,7 @@ export default function NetworkTopology({ events }: { events: NetworkEvent[] }) 
         className="topology-svg"
         viewBox="0 0 800 380"
         role="img"
-        aria-label={\`Network topology generated from \${sourceLabel.toLowerCase()}\`}
+        aria-label={`Network topology generated from ${sourceLabel.toLowerCase()}`}
       >
         <defs>
           <pattern
