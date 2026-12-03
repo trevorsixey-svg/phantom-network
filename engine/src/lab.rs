@@ -57,6 +57,7 @@ pub fn generate_lab_events(count: usize) -> Vec<NetworkEvent> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::detection::detect;
     #[test]
     fn generated_events_are_lab_scoped_and_provenanced() {
         let events = generate_lab_events(120);
@@ -64,6 +65,15 @@ mod tests {
         assert!(events.iter().all(|event| event.source == EventSource::Simulated));
         assert!(events.iter().all(|event| event.src_ip.starts_with("10.10.")));
         assert!(events.iter().all(|event| event.dst_ip.starts_with("10.10.")));
+    }
+
+    #[test]
+    fn default_lab_window_triggers_multiple_explainable_rules() {
+        let events = generate_lab_events(240);
+        let rules = detect(&events).into_iter().map(|alert| alert.rule_id).collect::<std::collections::HashSet<_>>();
+        assert!(rules.contains("PN-1001"));
+        assert!(rules.contains("PN-1002"));
+        assert!(rules.contains("PN-1003"));
     }
 
     #[test]
