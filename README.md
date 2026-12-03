@@ -4,11 +4,11 @@
 
 PHANTOM NETWORK is a defensive network-observability research platform. It combines a Rust event engine, a TypeScript operations console and explainable detection rules to help analysts inspect network telemetry, investigate anomalies and manage security incidents.
 
-> **Safe-use boundary:** The initial release operates on generated lab telemetry only. Offline PCAP import is planned, not yet implemented. It does not scan public IP ranges, exploit hosts, intercept third-party traffic or perform unauthorised monitoring. Demo events are always labelled as simulated. Detection results are investigative leads, not proof of compromise.
+> **Safe-use boundary:** The platform uses generated lab telemetry and operator-confirmed offline PCAP metadata imports. Only inspect captures collected from systems and networks you own or are explicitly authorised to assess. The importer does not retain packet payloads, replay traffic, scan public IP ranges, exploit hosts or perform live third-party monitoring. Simulated and offline-imported records retain separate provenance labels. Detection results are investigative leads, not proof of compromise.
 
 ## Architecture
 
-- **Rust / Tokio / Axum:** asynchronous event ingestion, normalisation, rule-based detections and REST API.
+- **Rust / Tokio / Axum:** asynchronous event ingestion, normalisation, explainable detections, a bounded offline PCAP metadata parser and REST API.
 - **Next.js / React / TypeScript:** responsive SOC-style interface, alert investigation and SVG network topology.
 - **SQLite:** optional local persistence can be added in a later milestone; the initial engine is memory-first.
 - **GitHub Actions:** formatting, linting, tests and production build.
@@ -21,11 +21,15 @@ PHANTOM NETWORK is a defensive network-observability research platform. It combi
 - Severity scoring, evidence fields and MITRE ATT&CK technique references where relevant.
 - Incident queue with status updates.
 - Network asset and protocol summaries.
-- SVG network-topology view derived from generated source/destination telemetry, with denied connections highlighted.
+- SVG network-topology view derived from the current analysis dataset, with denied connections highlighted.
+- Operator-confirmed classic PCAP 2.4 Ethernet import, limited to 25 MiB and 100,000 packet records.
+- Metadata-only Ethernet, IPv4/IPv6, TCP/UDP, ICMP and common IPv6 extension-header parsing; original packet payloads are not stored.
+- Import summaries with capture scope, packet counts, asset counts, protocol distribution and source provenance.
+- Offline detection windows anchored to the newest packet timestamp, so historical captures can be analysed.
 - Lab dataset regeneration from the analyst console.
-- REST health, metrics, events, alerts, incidents and lab-regeneration endpoints.
+- REST health, metrics, events, alerts, incidents, lab-regeneration and offline-forensics endpoints.
 - Explicit simulated-data banner and source provenance.
-- No credentials, packet payloads or personal content are collected by the demo generator.
+- No credentials or packet payloads are stored by the importer; only network metadata is retained in the current in-memory analysis window.
 
 ## Repository layout
 
@@ -78,7 +82,7 @@ cd console && npm run typecheck && npm run lint && npm test && npm run build
 - [x] TypeScript security operations console.
 - [x] Lab telemetry and incident workflow.
 - [x] Network topology visualisation for simulated lab connections.
-- [ ] Offline PCAP metadata importer with explicit operator confirmation.
+- [x] Offline classic-PCAP metadata importer with explicit operator confirmation and payload exclusion.
 - [ ] SQLite persistence and retention controls.
 - [ ] Optional Linux eBPF sensor for systems the operator owns/administers.
 - [ ] Role-based analyst workflow and audit history.
@@ -86,7 +90,7 @@ cd console && npm run typecheck && npm run lint && npm test && npm run build
 
 ## Data provenance
 
-Generated records are marked `simulated`. A future sensor or importer must preserve source, capture time, collection scope and operator authorisation metadata. The platform should never silently mix simulated and observed telemetry.
+Generated records are marked `simulated`; imported PCAP metadata is marked `offline_import`. Each import records the capture filename, operator-declared scope, import time and packet counts. The importer requires explicit authorisation confirmation and never writes packet payloads to disk. The current incident and import state is memory-first; SQLite persistence and audit history remain planned. The platform should never silently mix simulated and observed telemetry.
 
 ## Licence
 

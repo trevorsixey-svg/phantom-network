@@ -77,18 +77,22 @@ export default function NetworkTopology({ events }: { events: NetworkEvent[] }) 
     }];
   });
 
+  const sourceLabel = events.some((event) => event.source === "offline_import")
+    ? "OFFLINE PCAP METADATA"
+    : "SIMULATED TELEMETRY";
+
   return (
     <div className="topology-wrap">
       <div className="topology-meta">
-        <span>{points.length} LAB ASSETS</span>
+        <span>{points.length} ASSETS</span>
         <span>{edges.length} CONNECTIONS</span>
-        <span>SIMULATED TELEMETRY</span>
+        <span>{sourceLabel}</span>
       </div>
       <svg
         className="topology-svg"
         viewBox="0 0 800 380"
         role="img"
-        aria-label="Network topology generated from simulated lab events"
+        aria-label={\`Network topology generated from \${sourceLabel.toLowerCase()}\`}
       >
         <defs>
           <pattern
