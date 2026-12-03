@@ -1,21 +1,53 @@
-use crate::{model::*, state::AppState};
-use axum::{extract::{Path, State}, http::{header, HeaderValue, Method, StatusCode}, routing::{get, post, patch}, Json, Router};
+use crate::{model::*, pcap::{parse_pcap, MAX_CAPTURE_BYTES}, state::AppState};
+use axum::{
+    body::Bytes,
+    extract::{DefaultBodyLimit, Path, State},
+    http::{header, HeaderMap, HeaderName, HeaderValue, Method, StatusCode},
+    routing::{get, patch, post},
+    Json, Router,
+};
 use chrono::Utc;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashSet};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use uuid::Uuid;
 
 #[derive(Deserialize)]
-pub struct RefreshRequest { pub count: Option<usize> }
+pub struct RefreshRequest {
+    pub count: Option<usize>,
+}
+
 #[derive(Deserialize)]
-pub struct StatusRequest { pub status: IncidentStatus, pub owner: Option<String>, pub note: Option<String> }
+pub struct StatusRequest {
+    pub status: IncidentStatus,
+    pub owner: Option<String>,
+    pub note: Option<String>,
+}
+
+#[derive(Serialize)]
+struct ErrorBody {
+    error: String,
+}
+
+type ApiError = (StatusCode, Json<ErrorBody>);
+
+fn api_error(status: StatusCode, message: impl Into<String>) -> ApiError {
+    (status, Json(ErrorBody { error: message.into() }))
+}
 
 pub fn router(state: AppState) -> Router {
-    Router::new().route("/health", get(health)).route("/api/metrics", get(metrics))
-        .route("/api/events", get(events)).route("/api/alerts", get(alerts))
-        .route("/api/incidents", get(incidents)).route("/api/incidents/:id", patch(update_incident))
+    Router::new()
+        .route("/health", get(health))
+        .route("/api/metrics", get(metrics))
+        .route("/api/events", get(events))
+        .route("/api/alerts", get(alerts))
+        .route("/api/incidents", get(incidents))
+        .route("/api/incidents/:id", patch(update_incident))
         .route("/api/lab/refresh", post(refresh_lab))
+        .route("/api/forensics/pcap", post(import_pcap))
+        .route("/api/forensics/imports", get(pcap_imports))
         .with_state(state)
+        .layer(DefaultBodyLimit::max(MAX_CAPTURE_BYTES))
         .layer(
             CorsLayer::new()
                 .allow_origin([
@@ -23,32 +55,238 @@ pub fn router(state: AppState) -> Router {
                     HeaderValue::from_static("http://127.0.0.1:3000"),
                 ])
                 .allow_methods([Method::GET, Method::POST, Method::PATCH])
-                .allow_headers([header::CONTENT_TYPE]),
+                .allow_headers([
+                    header::CONTENT_TYPE,
+                    HeaderName::from_static("x-phantom-authorized"),
+                    HeaderName::from_static("x-phantom-capture-scope"),
+                    HeaderName::from_static("x-phantom-filename"),
+                ]),
         )
         .layer(TraceLayer::new_for_http())
 }
-async fn health() -> Json<serde_json::Value> { Json(serde_json::json!({"status":"ok","service":"phantom-network-engine","mode":"simulated-lab"})) }
+
+async fn health() -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "status": "ok",
+        "service": "phantom-network-engine",
+        "mode": "defensive-lab-and-offline-forensics"
+    }))
+}
+
 async fn metrics(State(state): State<AppState>) -> Json<Metrics> {
-    let s=state.inner.read().unwrap(); Json(Metrics {
-        events_total:s.events.len(), alerts_total:s.alerts.len(),
-        open_incidents:s.incidents.iter().filter(|i| i.status==IncidentStatus::Open || i.status==IncidentStatus::Investigating).count(),
-        simulated_events:s.events.iter().filter(|e|e.source==EventSource::Simulated).count(),
-        denied_events:s.events.iter().filter(|e|e.action=="denied").count(),
-        bytes_total:s.events.iter().map(|e|e.bytes).sum(),
-        high_critical_alerts:s.alerts.iter().filter(|a|a.severity==Severity::High||a.severity==Severity::Critical).count()
+    let store = state.inner.read().unwrap();
+    Json(Metrics {
+        events_total: store.events.len(),
+        alerts_total: store.alerts.len(),
+        open_incidents: store
+            .incidents
+            .iter()
+            .filter(|incident| {
+                incident.status == IncidentStatus::Open
+                    || incident.status == IncidentStatus::Investigating
+            })
+            .count(),
+        simulated_events: store
+            .events
+            .iter()
+            .filter(|event| event.source == EventSource::Simulated)
+            .count(),
+        offline_imported_events: store
+            .events
+            .iter()
+            .filter(|event| event.source == EventSource::OfflineImport)
+            .count(),
+        denied_events: store
+            .events
+            .iter()
+            .filter(|event| event.action == "denied")
+            .count(),
+        bytes_total: store.events.iter().map(|event| event.bytes).sum(),
+        high_critical_alerts: store
+            .alerts
+            .iter()
+            .filter(|alert| {
+                alert.severity == Severity::High || alert.severity == Severity::Critical
+            })
+            .count(),
     })
 }
-async fn events(State(state): State<AppState>) -> Json<Vec<NetworkEvent>> { Json(state.inner.read().unwrap().events.clone()) }
-async fn alerts(State(state): State<AppState>) -> Json<Vec<Alert>> { Json(state.inner.read().unwrap().alerts.clone()) }
-async fn incidents(State(state): State<AppState>) -> Json<Vec<Incident>> { Json(state.inner.read().unwrap().incidents.clone()) }
-async fn refresh_lab(State(state): State<AppState>, Json(req): Json<RefreshRequest>) -> Json<serde_json::Value> {
-    let count=req.count.unwrap_or(240).clamp(20,2000); state.refresh_lab(count);
-    Json(serde_json::json!({"status":"refreshed","events":count,"source":"simulated"}))
+
+async fn events(State(state): State<AppState>) -> Json<Vec<NetworkEvent>> {
+    Json(state.inner.read().unwrap().events.clone())
 }
-async fn update_incident(State(state): State<AppState>, Path(id): Path<Uuid>, Json(req): Json<StatusRequest>) -> Result<Json<Incident>,StatusCode> {
-    let mut store=state.inner.write().map_err(|_|StatusCode::INTERNAL_SERVER_ERROR)?;
-    let incident=store.incidents.iter_mut().find(|i|i.id==id).ok_or(StatusCode::NOT_FOUND)?;
-    incident.status=req.status; if req.owner.is_some(){incident.owner=req.owner;}
-    if let Some(note)=req.note { if !note.trim().is_empty(){incident.notes.push(note.chars().take(500).collect());} }
-    incident.updated_at=Utc::now(); Ok(Json(incident.clone()))
+
+async fn alerts(State(state): State<AppState>) -> Json<Vec<Alert>> {
+    Json(state.inner.read().unwrap().alerts.clone())
+}
+
+async fn incidents(State(state): State<AppState>) -> Json<Vec<Incident>> {
+    Json(state.inner.read().unwrap().incidents.clone())
+}
+
+async fn refresh_lab(
+    State(state): State<AppState>,
+    Json(request): Json<RefreshRequest>,
+) -> Json<serde_json::Value> {
+    let count = request.count.unwrap_or(240).clamp(20, 2000);
+    state.refresh_lab(count);
+    Json(serde_json::json!({
+        "status": "refreshed",
+        "events": count,
+        "source": "simulated"
+    }))
+}
+
+async fn pcap_imports(State(state): State<AppState>) -> Json<Vec<PcapImportSummary>> {
+    Json(state.imports())
+}
+
+async fn import_pcap(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<(StatusCode, Json<PcapImportSummary>), ApiError> {
+    let confirmed = headers
+        .get("x-phantom-authorized")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.eq_ignore_ascii_case("true"));
+    if !confirmed {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Explicit authorization confirmation is required before importing a capture",
+        ));
+    }
+
+    let capture_scope = headers
+        .get("x-phantom-capture-scope")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            api_error(
+                StatusCode::BAD_REQUEST,
+                "Provide the authorised capture scope (for example, an isolated lab network)",
+            )
+        })?;
+    if capture_scope.len() > 200 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Capture scope must be 200 characters or fewer",
+        ));
+    }
+
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    if content_type != "application/vnd.tcpdump.pcap"
+        && content_type != "application/octet-stream"
+    {
+        return Err(api_error(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "Use a classic PCAP file with application/vnd.tcpdump.pcap content type",
+        ));
+    }
+
+    if body.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "The capture file is empty"));
+    }
+    if body.len() > MAX_CAPTURE_BYTES {
+        return Err(api_error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Capture exceeds the 25 MiB upload limit",
+        ));
+    }
+
+    let raw_filename = headers
+        .get("x-phantom-filename")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("capture.pcap");
+    let filename: String = raw_filename
+        .rsplit(|character| character == '/' || character == '\\')
+        .next()
+        .unwrap_or("capture.pcap")
+        .chars()
+        .filter(|character| {
+            character.is_ascii_alphanumeric()
+                || matches!(character, '.' | '-' | '_')
+        })
+        .take(120)
+        .collect();
+    let filename = if filename.is_empty() {
+        "capture.pcap".to_string()
+    } else {
+        filename
+    };
+
+    let parsed = parse_pcap(&body)
+        .map_err(|message| api_error(StatusCode::UNPROCESSABLE_ENTITY, message))?;
+    if parsed.events.is_empty() {
+        return Err(api_error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "No supported Ethernet IPv4/IPv6 packets with network metadata were found",
+        ));
+    }
+
+    let events_created = parsed.events.len();
+    let mut assets = HashSet::new();
+    let mut protocol_counts = BTreeMap::new();
+    let mut bytes_total = 0u64;
+    for event in &parsed.events {
+        assets.insert(event.src_ip.clone());
+        assets.insert(event.dst_ip.clone());
+        *protocol_counts.entry(event.protocol.clone()).or_insert(0usize) += 1;
+        bytes_total = bytes_total.saturating_add(event.bytes);
+    }
+
+    let alerts_created = state
+        .import_offline_events(parsed.events)
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Unable to update the analysis store"))?;
+
+    let summary = PcapImportSummary {
+        import_id: Uuid::new_v4(),
+        imported_at: Utc::now(),
+        filename,
+        capture_scope: capture_scope.to_string(),
+        packets_seen: parsed.packets_seen,
+        packets_parsed: events_created,
+        packets_skipped: parsed.packets_skipped,
+        events_created,
+        unique_assets: assets.len(),
+        bytes_total,
+        alerts_created,
+        protocol_counts,
+        source: EventSource::OfflineImport,
+    };
+
+    state
+        .record_import(summary.clone())
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Unable to record import summary"))?;
+
+    Ok((StatusCode::CREATED, Json(summary)))
+}
+
+async fn update_incident(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(request): Json<StatusRequest>,
+) -> Result<Json<Incident>, StatusCode> {
+    let mut store = state.inner.write().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let incident = store
+        .incidents
+        .iter_mut()
+        .find(|incident| incident.id == id)
+        .ok_or(StatusCode::NOT_FOUND)?;
+
+    incident.status = request.status;
+    if request.owner.is_some() {
+        incident.owner = request.owner;
+    }
+    if let Some(note) = request.note {
+        if !note.trim().is_empty() {
+            incident.notes.push(note.chars().take(500).collect());
+        }
+    }
+    incident.updated_at = Utc::now();
+    Ok(Json(incident.clone()))
 }

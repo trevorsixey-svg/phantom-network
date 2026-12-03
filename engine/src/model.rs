@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -57,12 +58,30 @@ pub struct Incident {
     pub notes: Vec<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PcapImportSummary {
+    pub import_id: Uuid,
+    pub imported_at: DateTime<Utc>,
+    pub filename: String,
+    pub capture_scope: String,
+    pub packets_seen: usize,
+    pub packets_parsed: usize,
+    pub packets_skipped: usize,
+    pub events_created: usize,
+    pub unique_assets: usize,
+    pub bytes_total: u64,
+    pub alerts_created: usize,
+    pub protocol_counts: BTreeMap<String, usize>,
+    pub source: EventSource,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Metrics {
     pub events_total: usize,
     pub alerts_total: usize,
     pub open_incidents: usize,
     pub simulated_events: usize,
+    pub offline_imported_events: usize,
     pub denied_events: usize,
     pub bytes_total: u64,
     pub high_critical_alerts: usize,
