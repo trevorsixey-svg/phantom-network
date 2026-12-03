@@ -69,6 +69,10 @@ npm run dev
 
 Open `http://localhost:3000`. The console expects the engine at `http://127.0.0.1:8787`; copy `console/.env.example` to `console/.env.local` to override it. The engine CORS policy allows the local development console origins only.
 
+## Deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the Render backend and Vercel frontend deployment steps, environment variables, and public read-only demo settings.
+
 ## API surface
 
 - `GET /health` — engine health and operating mode.
