@@ -30,6 +30,9 @@ jobs:
       - run: cargo fmt --all
       - run: cargo clippy --all-targets --all-features
       - run: cargo test
+      - name: Build Koyeb Docker image
+        working-directory: ${{ github.workspace }}
+        run: docker build --pull -t phantom-network-engine:ci .
   console:
     runs-on: ubuntu-latest
     defaults:
