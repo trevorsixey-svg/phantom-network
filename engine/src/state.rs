@@ -28,3 +28,7 @@ impl AppState {
         if let Ok(mut store) = self.inner.write() { store.events = events; store.alerts = alerts; store.incidents = incidents; }
     }
 }
+
+impl Default for AppState {
+    fn default() -> Self { Self::new() }
+}
