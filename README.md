@@ -9,7 +9,7 @@ PHANTOM NETWORK is a defensive network-observability research platform. It combi
 ## Architecture
 
 - **Rust / Tokio / Axum:** asynchronous event ingestion, normalisation, rule-based detections and REST API.
-- **Next.js / React / TypeScript:** responsive SOC-style interface and event investigation.
+- **Next.js / React / TypeScript:** responsive SOC-style interface, alert investigation and SVG network topology.
 - **SQLite:** optional local persistence can be added in a later milestone; the initial engine is memory-first.
 - **GitHub Actions:** formatting, linting, tests and production build.
 
@@ -21,6 +21,8 @@ PHANTOM NETWORK is a defensive network-observability research platform. It combi
 - Severity scoring, evidence fields and MITRE ATT&CK technique references where relevant.
 - Incident queue with status updates.
 - Network asset and protocol summaries.
+- SVG network-topology view derived from generated source/destination telemetry, with denied connections highlighted.
+- Lab dataset regeneration from the analyst console.
 - REST health, metrics, events, alerts, incidents and lab-regeneration endpoints.
 - Explicit simulated-data banner and source provenance.
 - No credentials, packet payloads or personal content are collected by the demo generator.
@@ -75,6 +77,7 @@ cd console && npm run typecheck && npm run lint && npm test && npm run build
 - [x] Rust event engine and defensive detection rules.
 - [x] TypeScript security operations console.
 - [x] Lab telemetry and incident workflow.
+- [x] Network topology visualisation for simulated lab connections.
 - [ ] Offline PCAP metadata importer with explicit operator confirmation.
 - [ ] SQLite persistence and retention controls.
 - [ ] Optional Linux eBPF sensor for systems the operator owns/administers.
