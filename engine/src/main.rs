@@ -5,8 +5,8 @@ mod model;
 mod pcap;
 mod state;
 
-use std::net::SocketAddr;
 use state::AppState;
+use std::net::SocketAddr;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 

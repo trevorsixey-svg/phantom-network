@@ -6,7 +6,13 @@ use uuid::Uuid;
 pub fn generate_lab_events(count: usize) -> Vec<NetworkEvent> {
     let mut rng = rand::thread_rng();
     let mut events = Vec::with_capacity(count);
-    let sources = ["10.10.0.12", "10.10.0.24", "10.10.0.31", "10.10.0.44", "10.10.0.51"];
+    let sources = [
+        "10.10.0.12",
+        "10.10.0.24",
+        "10.10.0.31",
+        "10.10.0.44",
+        "10.10.0.51",
+    ];
     let destinations = ["10.10.1.10", "10.10.1.20", "10.10.1.30", "10.10.1.40"];
     for index in 0..count {
         let is_scan = index % 7 == 0;
@@ -62,15 +68,24 @@ mod tests {
     fn generated_events_are_lab_scoped_and_provenanced() {
         let events = generate_lab_events(120);
         assert_eq!(events.len(), 120);
-        assert!(events.iter().all(|event| event.source == EventSource::Simulated));
-        assert!(events.iter().all(|event| event.src_ip.starts_with("10.10.")));
-        assert!(events.iter().all(|event| event.dst_ip.starts_with("10.10.")));
+        assert!(events
+            .iter()
+            .all(|event| event.source == EventSource::Simulated));
+        assert!(events
+            .iter()
+            .all(|event| event.src_ip.starts_with("10.10.")));
+        assert!(events
+            .iter()
+            .all(|event| event.dst_ip.starts_with("10.10.")));
     }
 
     #[test]
     fn default_lab_window_triggers_multiple_explainable_rules() {
         let events = generate_lab_events(240);
-        let rules = detect(&events).into_iter().map(|alert| alert.rule_id).collect::<std::collections::HashSet<_>>();
+        let rules = detect(&events)
+            .into_iter()
+            .map(|alert| alert.rule_id)
+            .collect::<std::collections::HashSet<_>>();
         assert!(rules.contains("PN-1001"));
         assert!(rules.contains("PN-1002"));
         assert!(rules.contains("PN-1003"));

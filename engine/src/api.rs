@@ -1,4 +1,8 @@
-use crate::{model::*, pcap::{parse_pcap, MAX_CAPTURE_BYTES}, state::AppState};
+use crate::{
+    model::*,
+    pcap::{parse_pcap, MAX_CAPTURE_BYTES},
+    state::AppState,
+};
 use axum::{
     body::Bytes,
     extract::{DefaultBodyLimit, Path, State},
@@ -32,7 +36,12 @@ struct ErrorBody {
 type ApiError = (StatusCode, Json<ErrorBody>);
 
 fn api_error(status: StatusCode, message: impl Into<String>) -> ApiError {
-    (status, Json(ErrorBody { error: message.into() }))
+    (
+        status,
+        Json(ErrorBody {
+            error: message.into(),
+        }),
+    )
 }
 
 pub fn router(state: AppState) -> Router {
@@ -133,7 +142,10 @@ async fn refresh_lab(
     Json(request): Json<RefreshRequest>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     if state.read_only {
-        return Err(api_error(StatusCode::FORBIDDEN, "This public demo is read-only"));
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "This public demo is read-only",
+        ));
     }
     let count = request.count.unwrap_or(240).clamp(20, 2000);
     state.refresh_lab(count);
@@ -193,8 +205,7 @@ async fn import_pcap(
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("application/octet-stream");
-    if content_type != "application/vnd.tcpdump.pcap"
-        && content_type != "application/octet-stream"
+    if content_type != "application/vnd.tcpdump.pcap" && content_type != "application/octet-stream"
     {
         return Err(api_error(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -203,7 +214,10 @@ async fn import_pcap(
     }
 
     if body.is_empty() {
-        return Err(api_error(StatusCode::BAD_REQUEST, "The capture file is empty"));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "The capture file is empty",
+        ));
     }
     if body.len() > MAX_CAPTURE_BYTES {
         return Err(api_error(
@@ -222,8 +236,7 @@ async fn import_pcap(
         .unwrap_or("capture.pcap")
         .chars()
         .filter(|character| {
-            character.is_ascii_alphanumeric()
-                || matches!(character, '.' | '-' | '_')
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '_')
         })
         .take(120)
         .collect();
@@ -249,13 +262,18 @@ async fn import_pcap(
     for event in &parsed.events {
         assets.insert(event.src_ip.clone());
         assets.insert(event.dst_ip.clone());
-        *protocol_counts.entry(event.protocol.clone()).or_insert(0usize) += 1;
+        *protocol_counts
+            .entry(event.protocol.clone())
+            .or_insert(0usize) += 1;
         bytes_total = bytes_total.saturating_add(event.bytes);
     }
 
-    let alerts_created = state
-        .import_offline_events(parsed.events)
-        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Unable to update the analysis store"))?;
+    let alerts_created = state.import_offline_events(parsed.events).map_err(|_| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Unable to update the analysis store",
+        )
+    })?;
 
     let summary = PcapImportSummary {
         import_id: Uuid::new_v4(),
@@ -273,9 +291,12 @@ async fn import_pcap(
         source: EventSource::OfflineImport,
     };
 
-    state
-        .record_import(summary.clone())
-        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Unable to record import summary"))?;
+    state.record_import(summary.clone()).map_err(|_| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Unable to record import summary",
+        )
+    })?;
 
     Ok((StatusCode::CREATED, Json(summary)))
 }
@@ -289,7 +310,10 @@ async fn update_incident(
         return Err(StatusCode::FORBIDDEN);
     }
 
-    let mut store = state.inner.write().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut store = state
+        .inner
+        .write()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let incident = store
         .incidents
         .iter_mut()

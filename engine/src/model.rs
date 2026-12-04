@@ -5,7 +5,11 @@ use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum EventSource { Simulated, OfflineImport, Sensor }
+pub enum EventSource {
+    Simulated,
+    OfflineImport,
+    Sensor,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NetworkEvent {
@@ -23,11 +27,21 @@ pub struct NetworkEvent {
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum Severity { Critical, High, Medium, Low }
+pub enum Severity {
+    Critical,
+    High,
+    Medium,
+    Low,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum IncidentStatus { Open, Investigating, Resolved, FalsePositive }
+pub enum IncidentStatus {
+    Open,
+    Investigating,
+    Resolved,
+    FalsePositive,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Alert {

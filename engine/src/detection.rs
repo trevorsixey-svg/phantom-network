@@ -42,16 +42,14 @@ pub fn detect(events: &[NetworkEvent]) -> Vec<Alert> {
             .map(|event| event.source.clone())
             .unwrap_or(EventSource::Simulated);
 
-        let mut push = |
-            rule_id: &str,
-            title: &str,
-            description: &str,
-            severity: Severity,
-            tactic: &str,
-            technique: Option<&str>,
-            evidence: Vec<String>,
-            count: usize,
-        | {
+        let mut push = |rule_id: &str,
+                        title: &str,
+                        description: &str,
+                        severity: Severity,
+                        tactic: &str,
+                        technique: Option<&str>,
+                        evidence: Vec<String>,
+                        count: usize| {
             alerts.push(Alert {
                 id: Uuid::new_v4(),
                 created_at: Utc::now(),
@@ -154,7 +152,9 @@ mod tests {
                 action: "allowed".into(),
             })
             .collect::<Vec<_>>();
-        assert!(detect(&events).iter().any(|alert| alert.rule_id == "PN-1001"));
+        assert!(detect(&events)
+            .iter()
+            .any(|alert| alert.rule_id == "PN-1001"));
     }
 
     #[test]
@@ -175,6 +175,8 @@ mod tests {
             })
             .collect::<Vec<_>>();
 
-        assert!(detect(&events).iter().any(|alert| alert.rule_id == "PN-1001"));
+        assert!(detect(&events)
+            .iter()
+            .any(|alert| alert.rule_id == "PN-1001"));
     }
 }

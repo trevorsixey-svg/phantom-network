@@ -39,18 +39,10 @@ pub fn parse_pcap(bytes: &[u8]) -> Result<PcapParseResult, String> {
     }
 
     let (byte_order, resolution) = match &bytes[0..4] {
-        [0xd4, 0xc3, 0xb2, 0xa1] => {
-            (ByteOrder::Little, TimestampResolution::Microseconds)
-        }
-        [0xa1, 0xb2, 0xc3, 0xd4] => {
-            (ByteOrder::Big, TimestampResolution::Microseconds)
-        }
-        [0x4d, 0x3c, 0xb2, 0xa1] => {
-            (ByteOrder::Little, TimestampResolution::Nanoseconds)
-        }
-        [0xa1, 0xb2, 0x3c, 0x4d] => {
-            (ByteOrder::Big, TimestampResolution::Nanoseconds)
-        }
+        [0xd4, 0xc3, 0xb2, 0xa1] => (ByteOrder::Little, TimestampResolution::Microseconds),
+        [0xa1, 0xb2, 0xc3, 0xd4] => (ByteOrder::Big, TimestampResolution::Microseconds),
+        [0x4d, 0x3c, 0xb2, 0xa1] => (ByteOrder::Little, TimestampResolution::Nanoseconds),
+        [0xa1, 0xb2, 0x3c, 0x4d] => (ByteOrder::Big, TimestampResolution::Nanoseconds),
         _ => {
             return Err(
                 "Unsupported capture format. Version 1 accepts classic PCAP files, not PCAPNG."
@@ -86,7 +78,9 @@ pub fn parse_pcap(bytes: &[u8]) -> Result<PcapParseResult, String> {
 
     while offset < bytes.len() {
         if packets_seen >= MAX_PACKETS {
-            return Err(format!("Capture exceeds the {MAX_PACKETS} packet processing limit"));
+            return Err(format!(
+                "Capture exceeds the {MAX_PACKETS} packet processing limit"
+            ));
         }
         if bytes.len() - offset < RECORD_HEADER_LEN {
             return Err("Capture ends with an incomplete packet record header".into());
@@ -255,8 +249,7 @@ fn parse_ipv6(
     };
 
     let source = IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(&packet[8..24]).ok()?));
-    let destination =
-        IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(&packet[24..40]).ok()?));
+    let destination = IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(&packet[24..40]).ok()?));
 
     let mut next_header = packet[6];
     let mut offset = 40usize;
@@ -374,13 +367,11 @@ mod tests {
         frame[12..14].copy_from_slice(&0x0800u16.to_be_bytes());
 
         let ip = [
-            0x45, 0x00, 0x00, 0x1c, 0x00, 0x01, 0x00, 0x00, 64, 17, 0x00, 0x00,
-            10, 0, 0, 1, 10, 0, 0, 2,
+            0x45, 0x00, 0x00, 0x1c, 0x00, 0x01, 0x00, 0x00, 64, 17, 0x00, 0x00, 10, 0, 0, 1, 10, 0,
+            0, 2,
         ];
         frame.extend_from_slice(&ip);
-        frame.extend_from_slice(&[
-            0x30, 0x39, 0x00, 0x35, 0x00, 0x08, 0x00, 0x00,
-        ]);
+        frame.extend_from_slice(&[0x30, 0x39, 0x00, 0x35, 0x00, 0x08, 0x00, 0x00]);
         frame
     }
 
