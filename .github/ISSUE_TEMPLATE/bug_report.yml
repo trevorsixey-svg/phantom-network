@@ -1,0 +1,41 @@
+name: Bug report
+description: Report a reproducible defect in the defensive network forensics and threat intelligence project.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Only use synthetic telemetry or packet captures from systems you own or are explicitly authorised to assess. Never publish payloads, credentials, personal data or victim identifiers."
+  - type: textarea
+    id: summary
+    attributes:
+      label: Observed behaviour
+      description: Describe what failed and where it occurred.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: Provide a minimal reproducible example using safe data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitised logs or evidence
+      description: Remove secrets, personal data and sensitive identifiers.
+    validations:
+      required: false
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment
+    validations:
+      required: false
