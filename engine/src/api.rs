@@ -332,3 +332,178 @@ async fn update_incident(
     incident.updated_at = Utc::now();
     Ok(Json(incident.clone()))
 }
+
+
+#[cfg(test)]
+mod api_security_tests {
+    use super::*;
+    use axum::body::Body;
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    async fn incident_list(app: &Router) -> Vec<Incident> {
+        let response = app
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri("/api/incidents")
+                    .body(Body::empty())
+                    .expect("build incidents request"),
+            )
+            .await
+            .expect("serve incidents request");
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("collect incidents response")
+            .to_bytes();
+        serde_json::from_slice(&bytes).expect("decode incidents response")
+    }
+
+    #[tokio::test]
+    async fn public_read_only_mode_blocks_every_mutating_endpoint() {
+        let mut state = AppState::new();
+        state.read_only = true;
+        let app = router(state);
+
+        let refresh = app
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/lab/refresh")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(r#"{"count":40}"#))
+                    .expect("build refresh request"),
+            )
+            .await
+            .expect("serve refresh request");
+        assert_eq!(refresh.status(), StatusCode::FORBIDDEN);
+
+        let incident_id = incident_list(&app)
+            .first()
+            .expect("generated lab should contain incidents")
+            .id;
+        let update = app
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(Method::PATCH)
+                    .uri(format!("/api/incidents/{incident_id}"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        r#"{"status":"investigating","owner":"analyst","note":"reviewed"}"#,
+                    ))
+                    .expect("build incident update request"),
+            )
+            .await
+            .expect("serve incident update request");
+        assert_eq!(update.status(), StatusCode::FORBIDDEN);
+
+        let upload = app
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/forensics/pcap")
+                    .header(header::CONTENT_TYPE, "application/octet-stream")
+                    .body(Body::from(vec![0_u8; 24]))
+                    .expect("build PCAP request"),
+            )
+            .await
+            .expect("serve PCAP request");
+        assert_eq!(upload.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn writable_mode_updates_incidents_and_refreshes_lab() {
+        let mut state = AppState::new();
+        state.read_only = false;
+        let app = router(state);
+
+        let incident_id = incident_list(&app)
+            .first()
+            .expect("generated lab should contain incidents")
+            .id;
+        let update = app
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(Method::PATCH)
+                    .uri(format!("/api/incidents/{incident_id}"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        r#"{"status":"investigating","owner":"analyst","note":"reviewed"}"#,
+                    ))
+                    .expect("build incident update request"),
+            )
+            .await
+            .expect("serve incident update request");
+        assert_eq!(update.status(), StatusCode::OK);
+
+        let refresh = app
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/lab/refresh")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(r#"{"count":40}"#))
+                    .expect("build refresh request"),
+            )
+            .await
+            .expect("serve refresh request");
+        assert_eq!(refresh.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn pcap_import_requires_confirmation_scope_and_supported_media_type() {
+        let mut state = AppState::new();
+        state.read_only = false;
+        let app = router(state);
+
+        let missing_confirmation = app
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/forensics/pcap")
+                    .header(header::CONTENT_TYPE, "application/octet-stream")
+                    .body(Body::from(vec![0_u8; 24]))
+                    .expect("build unauthorised PCAP request"),
+            )
+            .await
+            .expect("serve unauthorised PCAP request");
+        assert_eq!(missing_confirmation.status(), StatusCode::FORBIDDEN);
+
+        let missing_scope = app
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/forensics/pcap")
+                    .header(header::CONTENT_TYPE, "application/octet-stream")
+                    .header("x-phantom-authorized", "true")
+                    .body(Body::from(vec![0_u8; 24]))
+                    .expect("build PCAP request without scope"),
+            )
+            .await
+            .expect("serve PCAP request without scope");
+        assert_eq!(missing_scope.status(), StatusCode::BAD_REQUEST);
+
+        let unsupported_type = app
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/forensics/pcap")
+                    .header(header::CONTENT_TYPE, "text/plain")
+                    .header("x-phantom-authorized", "true")
+                    .header("x-phantom-capture-scope", "isolated lab network")
+                    .body(Body::from(vec![0_u8; 24]))
+                    .expect("build PCAP request with unsupported media type"),
+            )
+            .await
+            .expect("serve PCAP request with unsupported media type");
+        assert_eq!(unsupported_type.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    }
+}
