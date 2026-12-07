@@ -87,6 +87,12 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the Koyeb Rust backend and Vercel Next.js
 
 The PCAP endpoint requires `x-phantom-authorized: true` and a declared `x-phantom-capture-scope` header. It accepts classic PCAP 2.4 with Ethernet link type only, limits uploads to 25 MiB and 100,000 packet records, and discards packet payloads after metadata parsing. A successful import replaces the current analysis window; **Regenerate lab** restores a fresh synthetic dataset.
 
+## Engineering and security checks
+
+The pull-request workflow checks the actual PR revision, not the base branch. Rust formatting, Clippy (warnings are errors), Rust unit tests and the production Docker build run separately from the console TypeScript, lint, test and production build. CodeQL analyses Rust, JavaScript/TypeScript and GitHub Actions.
+
+The Docker image defaults to `PHANTOM_READ_ONLY=true` and port `8000`. Override read-only mode only for a controlled, authenticated environment; the explicit PCAP confirmation header is an operator acknowledgement, not an authentication mechanism.
+
 ## Verify
 
 ```bash
