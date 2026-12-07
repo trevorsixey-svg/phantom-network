@@ -231,7 +231,7 @@ async fn import_pcap(
         .and_then(|value| value.to_str().ok())
         .unwrap_or("capture.pcap");
     let filename: String = raw_filename
-        .rsplit(|character| character == '/' || character == '\\')
+        .rsplit(['/', '\\'])
         .next()
         .unwrap_or("capture.pcap")
         .chars()
@@ -381,7 +381,8 @@ mod api_security_tests {
             .expect("serve refresh request");
         assert_eq!(refresh.status(), StatusCode::FORBIDDEN);
 
-        let incident_id = incident_list(&app)
+        let incidents = incident_list(&app).await;
+        let incident_id = incidents
             .first()
             .expect("generated lab should contain incidents")
             .id;
@@ -421,7 +422,8 @@ mod api_security_tests {
         state.read_only = false;
         let app = router(state);
 
-        let incident_id = incident_list(&app)
+        let incidents = incident_list(&app).await;
+        let incident_id = incidents
             .first()
             .expect("generated lab should contain incidents")
             .id;
