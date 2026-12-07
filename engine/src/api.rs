@@ -333,7 +333,6 @@ async fn update_incident(
     Ok(Json(incident.clone()))
 }
 
-
 #[cfg(test)]
 mod api_security_tests {
     use super::*;
@@ -504,6 +503,9 @@ mod api_security_tests {
             )
             .await
             .expect("serve PCAP request with unsupported media type");
-        assert_eq!(unsupported_type.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+        assert_eq!(
+            unsupported_type.status(),
+            StatusCode::UNSUPPORTED_MEDIA_TYPE
+        );
     }
 }
