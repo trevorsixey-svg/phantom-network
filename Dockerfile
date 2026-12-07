@@ -17,6 +17,8 @@ WORKDIR /app
 COPY --from=builder /workspace/engine/target/release/phantom-network-engine /usr/local/bin/phantom-network-engine
 
 ENV HOST=0.0.0.0
+ENV PORT=8000
+ENV PHANTOM_READ_ONLY=true
 ENV RUST_LOG=info
 EXPOSE 8000
 
